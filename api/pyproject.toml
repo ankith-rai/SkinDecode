@@ -1,0 +1,94 @@
+[project]
+name = "skinsense-api"
+version = "0.1.0"
+description = "SkinSense AI — cosmetic skin-appearance analysis API"
+requires-python = ">=3.12"
+
+dependencies = [
+  # ── web framework ──
+  "fastapi>=0.115.0",
+  "uvicorn[standard]>=0.32.0",
+  "python-multipart>=0.0.17",
+  "email-validator>=2.2.0",
+  # ── data layer ──
+  "sqlalchemy[asyncio]>=2.0.36",
+  "asyncpg>=0.30.0",
+  "alembic>=1.14.0",
+  "pydantic>=2.9.0",
+  "pydantic-settings>=2.6.0",
+  # ── auth & crypto ──
+  "argon2-cffi>=23.1.0",
+  "pyjwt>=2.10.0",
+  "cryptography>=43.0.0",
+  # ── image handling & computer vision ──
+  "pillow>=11.0.0",
+  "numpy>=1.26.0",
+  "opencv-python-headless>=4.10.0",
+  "scikit-image>=0.24.0",
+  # Pinned below 0.11: that release removed the legacy `mp.solutions` API this code
+  # uses, and `mp.solutions.face_mesh` also bundles its model weights, whereas the
+  # replacement `mp.tasks` API requires supplying a downloaded .task asset. Porting to
+  # mp.tasks is the durable fix — see landmarks.py — but it needs a build-time model
+  # download, so it is a deliberate follow-up rather than a hotfix.
+  "mediapipe>=0.10.14,<0.11",
+  # ── object storage (S3 API — serves both MinIO and S3) ──
+  "boto3>=1.35.0",
+  # ── ops ──
+  "structlog>=24.4.0",
+]
+
+[project.optional-dependencies]
+# Only needed when NARRATIVE_PROVIDER resolves to "claude".
+claude = ["anthropic>=0.40.0"]
+dev = [
+  "pytest>=8.3.0",
+  "pytest-asyncio>=0.24.0",
+  "pytest-cov>=6.0.0",
+  "httpx>=0.28.0",
+  "ruff>=0.8.0",
+  "mypy>=1.13.0",
+]
+
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+# ─────────────────────────────── ruff ───────────────────────────────
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "C4", "SIM", "RUF", "S"]
+ignore = [
+  "B008",  # FastAPI's Depends() in defaults is the documented idiom
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Asserts and hardcoded test credentials are expected in tests.
+"tests/**" = ["S101", "S105", "S106"]
+"app/scripts/**" = ["S105", "S106", "T201"]
+
+# ─────────────────────────────── mypy ───────────────────────────────
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unreachable = true
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+# These ship without type stubs.
+module = ["cv2.*", "mediapipe.*", "skimage.*", "boto3.*", "botocore.*"]
+ignore_missing_imports = true
+
+# ────────────────────────────── pytest ──────────────────────────────
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+filterwarnings = ["error::DeprecationWarning:app.*"]
+markers = [
+  "golden: deterministic CV regression tests pinned to exact metric values",
+]
